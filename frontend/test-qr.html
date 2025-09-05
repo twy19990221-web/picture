@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>QR Code Test</title>
+</head>
+<body>
+    <h1>QR Code Test</h1>
+    <div id="qrcode"></div>
+    <div id="debug"></div>
+    
+    <script src="/lib/qrcode.js"></script>
+    <script>
+        console.log('Testing QR code generation...');
+        console.log('qrcode available:', typeof qrcode !== 'undefined');
+        
+        const debugDiv = document.getElementById('debug');
+        debugDiv.innerHTML = 'qrcode library available: ' + (typeof qrcode !== 'undefined');
+        
+        if (typeof qrcode !== 'undefined') {
+            try {
+                const qrContainer = document.getElementById('qrcode');
+                const canvas = document.createElement('canvas');
+                canvas.width = 200;
+                canvas.height = 200;
+                qrContainer.appendChild(canvas);
+                
+                const qr = qrcode(0, 'M');
+                qr.addData('https://example.com/test');
+                qr.make();
+                
+                const moduleSize = Math.floor(200 / qr.getModuleCount());
+                qr.renderTo2dContext(canvas.getContext('2d'), moduleSize);
+                
+                debugDiv.innerHTML += '<br>QR Code generated successfully!';
+                console.log('QR Code generated successfully');
+            } catch (e) {
+                debugDiv.innerHTML += '<br>Error: ' + e.message;
+                console.error('QR generation error:', e);
+            }
+        } else {
+            debugDiv.innerHTML += '<br>qrcode library not loaded';
+        }
+    </script>
+</body>
+</html>

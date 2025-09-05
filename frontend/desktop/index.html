@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Image Uploader</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+    }
+    
+    .container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      max-width: 400px;
+      width: 90%;
+    }
+    
+    h1 {
+      color: #4a5568;
+      margin-bottom: 30px;
+      font-size: 28px;
+      font-weight: 600;
+    }
+    
+    #qrcode {
+      margin: 30px auto;
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8f9fa;
+      border-radius: 15px;
+      border: 3px solid #e2e8f0;
+      transition: all 0.3s ease;
+    }
+    
+    #qrcode:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    }
+    
+    #qrcode canvas {
+      border-radius: 10px;
+    }
+    
+    .status {
+      padding: 15px 20px;
+      margin-top: 25px;
+      border-radius: 25px;
+      font-size: 16px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    
+    .status.ready {
+      background: linear-gradient(135deg, #48bb78, #38a169);
+      color: white;
+    }
+    
+    .status.generating {
+      background: linear-gradient(135deg, #ed8936, #dd6b20);
+      color: white;
+    }
+    
+    .status.connected {
+      background: linear-gradient(135deg, #4299e1, #3182ce);
+      color: white;
+    }
+    
+    .status.scanned {
+      background: linear-gradient(135deg, #9f7aea, #805ad5);
+      color: white;
+    }
+    
+    .status.uploading {
+      background: linear-gradient(135deg, #38b2ac, #319795);
+      color: white;
+    }
+    
+    .status.success {
+      background: linear-gradient(135deg, #48bb78, #38a169);
+      color: white;
+    }
+    
+    .status.error {
+      background: linear-gradient(135deg, #f56565, #e53e3e);
+      color: white;
+    }
+    
+    .instructions {
+      margin-top: 20px;
+      color: #718096;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    
+    .loading-spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #3498db;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 10px;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .qr-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #a0aec0;
+      font-size: 14px;
+    }
+    
+    .qr-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📱 Scan to Upload Image</h1>
+    <div id="qrcode">
+      <div class="qr-placeholder">
+        <div class="qr-icon">📱</div>
+        <div>Generating QR Code...</div>
+      </div>
+    </div>
+    <div id="status" class="status ready">Ready to generate QR code</div>
+    <div class="instructions">
+      Use your phone to scan the QR code above and upload images instantly!
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/lib/id-generator.js"></script>
+  <script src="/lib/qrcode.js"></script>
+  <!-- 添加备用QRCode库，以防CDN加载失败 -->
+  <script>
+    // 如果CDN加载失败，使用备用方法显示二维码
+    window.QRCodeBackup = {
+      toCanvas: function(element, text) {
+        // 简单的备用显示方法
+        const div = document.createElement('div');
+        div.style.padding = '10px';
+        div.style.border = '1px solid #ccc';
+        div.style.wordBreak = 'break-all';
+        div.innerText = '扫描链接: ' + text;
+        
+        // 清空容器并添加文本
+        while (element.firstChild) {
+          element.removeChild(element.firstChild);
+        }
+        element.appendChild(div);
+        return true;
+      }
+    };
+  </script>
+  <script>
+    let socket;
+    let currentSessionId;
+    let sessionCheckInterval; // 定期检查会话状态的定时器
+    let userId = null;
+    let questionId = null;
+
+    // 从URL参数中获取userId和questionId
+    function getUrlParams() {
+      const urlParams = new URLSearchParams(window.location.search);
+      userId = urlParams.get('userId');
+      questionId = urlParams.get('questionId');
+      
+      console.log('URL参数解析结果:', { userId, questionId });
+      
+      // 如果缺少必要参数，显示错误信息
+      if (!userId || !questionId) {
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status error';
+        statusEl.innerText = '❌ 缺少必要参数：userId 和 questionId';
+        return false;
+      }
+      
+      return true;
+    }
+
+    function initializeSocket() {
+      socket = io();
+      
+      socket.on('connect', () => {
+        console.log('Connected to server:', socket.id);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status connected';
+        statusEl.innerText = '🔗 Connected to server';
+      });
+      
+      socket.on('disconnect', () => {
+        console.log('Disconnected from server');
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status error';
+        statusEl.innerText = '❌ Disconnected from server';
+      });
+      
+      socket.on('scan-event', (data) => {
+        console.log('Scan event received:', data);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status scanned';
+        statusEl.innerText = '📱 QR Code Scanned! Ready for file upload.';
+      });
+      
+      socket.on('upload-progress', (data) => {
+        console.log('Upload progress:', data);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status uploading';
+        statusEl.innerHTML = `<span class="loading-spinner"></span>📤 Uploading: ${data.progress}%`;
+      });
+      
+      socket.on('upload-success', (data) => {
+        console.log('Upload success:', data);
+        const fileSize = (data.filesize / 1024 / 1024).toFixed(2);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status success';
+        
+        // 显示上传成功信息
+        statusEl.innerText = `🎉 Upload completed! (${fileSize} MB)`;
+      });
+      
+      // 监听会话过期事件
+      socket.on('session-expired', (data) => {
+        console.log('Session expired:', data);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status generating';
+        statusEl.innerHTML = '<span class="loading-spinner"></span>🔄 Session expired, refreshing QR code...';
+        
+        // 延迟1秒后重新生成二维码
+        setTimeout(() => {
+          generateQr();
+        }, 1000);
+      });
+      
+      socket.on('file-uploaded', (data) => {
+        console.log('File uploaded event:', data);
+        const fileSize = (data.filesize / 1024 / 1024).toFixed(2);
+        const statusEl = document.getElementById('status');
+        statusEl.className = 'status success';
+        statusEl.innerText = `🎉 Upload completed: ${data.filename} (${fileSize} MB)`;
+      });
+    }
+
+    // 定期检查会话状态
+    function startSessionCheck() {
+      // 清除之前的定时器
+      if (sessionCheckInterval) {
+        clearInterval(sessionCheckInterval);
+      }
+      
+      // 每30秒检查一次会话状态
+      sessionCheckInterval = setInterval(() => {
+        if (currentSessionId) {
+          fetch(`/api/sessions/${currentSessionId}`)
+            .then(response => {
+              if (!response.ok) {
+                // 会话不存在或已过期
+                console.log('Session check failed, refreshing QR code');
+                const statusEl = document.getElementById('status');
+                statusEl.className = 'status generating';
+                statusEl.innerHTML = '<span class="loading-spinner"></span>🔄 Session expired, refreshing QR code...';
+                generateQr();
+              }
+            })
+            .catch(error => {
+              console.error('Error checking session:', error);
+            });
+        }
+      }, 30000); // 30秒
+    }
+    
+    function generateQr() {
+      // 检查URL参数
+      if (!getUrlParams()) {
+        return; // 如果参数不完整，直接返回
+      }
+      
+      const statusEl = document.getElementById('status');
+      statusEl.className = 'status generating';
+      statusEl.innerHTML = '<span class="loading-spinner"></span>🔄 Generating QR code...';
+      
+      // 清除之前的定时器
+      if (sessionCheckInterval) {
+        clearInterval(sessionCheckInterval);
+      }
+      
+      // 发送userId和questionId到后端
+      fetch('/api/generate-qr', { 
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          userId: userId,
+          questionId: questionId
+        })
+      })
+        .then(response => response.json())
+        .then(data => {
+          console.log('QR API response:', data);
+          currentSessionId = data.sessionId; // 修正字段名
+          const statusEl = document.getElementById('status');
+          statusEl.className = 'status ready';
+          statusEl.innerText = '📱 QR code ready - Scan to upload!';
+          
+          // 启动会话状态检查
+          startSessionCheck();
+          
+          // 生成真正的二维码图片
+          const qrContainer = document.getElementById('qrcode');
+          qrContainer.innerHTML = ''; // 清空之前的内容
+          
+          try {
+            console.log('Attempting to generate QR code for URL:', data.qrUrl);
+            console.log('qrcode library available:', typeof qrcode !== 'undefined');
+            
+            // 检查qrcode库是否可用
+            if (typeof qrcode !== 'undefined') {
+              console.log('Using qrcode library to generate QR code');
+              // 创建canvas元素
+              const canvas = document.createElement('canvas');
+              canvas.width = 200;
+              canvas.height = 200;
+              canvas.style.display = 'block';
+              canvas.style.margin = '0 auto';
+              qrContainer.appendChild(canvas);
+              
+              // 使用qrcode库生成二维码
+              const qr = qrcode(0, 'M'); // 版本0（自动），错误纠正级别M
+              qr.addData(data.qrUrl); // 修正字段名
+              qr.make();
+              
+              // 渲染到canvas，增大模块大小以填满容器
+              const moduleSize = Math.floor(200 / qr.getModuleCount());
+              qr.renderTo2dContext(canvas.getContext('2d'), moduleSize);
+              console.log('QR Code generated successfully with URL:', data.qrUrl);
+            } else {
+              // qrcode库不可用，使用备用方法
+              console.warn('qrcode library not available, using backup method');
+              const linkDiv = document.createElement('div');
+              linkDiv.style.padding = '20px';
+              linkDiv.style.border = '2px solid #007bff';
+              linkDiv.style.textAlign = 'center';
+              linkDiv.style.backgroundColor = '#f8f9fa';
+              linkDiv.innerHTML = `
+                <div style="margin-bottom: 10px; font-weight: bold;">📱 扫描二维码上传</div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 15px;">二维码库未加载，请使用下方链接</div>
+                <a href="${data.qrUrl}" target="_blank" style="
+                  display: inline-block;
+                  padding: 10px 20px;
+                  background: #007bff;
+                  color: white;
+                  text-decoration: none;
+                  border-radius: 5px;
+                  font-weight: bold;
+                ">点击此处上传文件</a>
+              `;
+              qrContainer.appendChild(linkDiv);
+            }
+          } catch (e) {
+            console.error('Error generating QR code:', e);
+            console.error('Error details:', e.stack);
+            // 出错时显示错误信息和链接
+            const errorDiv = document.createElement('div');
+            errorDiv.style.padding = '20px';
+            errorDiv.style.border = '2px solid #dc3545';
+            errorDiv.style.textAlign = 'center';
+            errorDiv.style.backgroundColor = '#f8d7da';
+            errorDiv.innerHTML = `
+              <div style="margin-bottom: 10px; font-weight: bold; color: #721c24;">⚠️ 二维码生成出错</div>
+              <div style="font-size: 12px; color: #721c24; margin-bottom: 15px;">错误: ${e.message}</div>
+              <a href="${data.qrUrl}" target="_blank" style="
+                display: inline-block;
+                padding: 10px 20px;
+                background: #dc3545;
+                color: white;
+                text-decoration: none;
+                border-radius: 5px;
+                font-weight: bold;
+              ">点击此处上传文件</a>
+            `;
+            qrContainer.appendChild(errorDiv);
+          }
+          
+          // 链接已移除，保持界面简洁
+          
+          // 加入会话房间
+          if (socket && currentSessionId) {
+            socket.emit('join-session', currentSessionId);
+            console.log('Joined session:', currentSessionId);
+          }
+        })
+        .catch(error => {
+          const statusEl = document.getElementById('status');
+          statusEl.className = 'status error';
+          statusEl.innerText = '❌ Error generating QR code';
+          console.error('Error:', error);
+        });
+    }
+
+    // 页面加载后初始化Socket.IO并生成二维码
+    window.onload = function() {
+      // 首先检查URL参数
+      if (!getUrlParams()) {
+        return; // 如果参数不完整，不继续初始化
+      }
+      
+      // 更新页面标题显示用户和题目信息
+      document.querySelector('h1').innerText = `📱 用户 ${userId} - 题目 ${questionId}`;
+      
+      initializeSocket();
+      generateQr();
+    };
+  </script>
+</body>
+</html>

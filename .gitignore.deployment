@@ -1,0 +1,37 @@
+# .gitignore for deployment
+
+# 环境变量文件
+.env.production.local
+.env.local
+
+# 日志文件
+logs/
+*.log
+
+# 临时文件
+.tmp/
+temp/
+
+# Docker相关
+.docker/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 编辑器配置
+.vscode/
+.idea/
+
+# 备份文件
+backup/
+*.backup
+
+# SSL证书（应该单独管理）
+ssl/
+*.pem
+*.key
+*.crt
+
+# 运行时文件
+*.pid

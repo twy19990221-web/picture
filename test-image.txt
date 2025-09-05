@@ -1,0 +1,6 @@
+This is a test file to simulate image upload.
+UserId: test123
+QuestionId: q001
+Timestamp: 2025-08-28T08:48:00Z
+
+This file will be used to test the upload functionality and verify that files are correctly named with userId-questionId format in COS storage.

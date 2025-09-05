@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload Image</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      padding: 40px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+    }
+    
+    h1 {
+      color: #333;
+      margin-bottom: 30px;
+      font-size: 28px;
+      font-weight: 600;
+    }
+    
+    .file-input-wrapper {
+      position: relative;
+      margin: 30px 0;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #f8f9fa;
+      border: 2px dashed #dee2e6;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .file-input-wrapper:hover {
+      border-color: #667eea;
+      background: #f0f2ff;
+    }
+    
+    .file-input-wrapper.has-file {
+      border-color: #28a745;
+      background: #f0fff4;
+    }
+    
+    #fileInput {
+      position: absolute;
+      left: -9999px;
+      opacity: 0;
+    }
+    
+    .file-input-label {
+      display: block;
+      padding: 40px 20px;
+      cursor: pointer;
+      color: #6c757d;
+      font-size: 16px;
+      transition: color 0.3s ease;
+    }
+    
+    .file-input-wrapper:hover .file-input-label {
+      color: #667eea;
+    }
+    
+    .file-icon {
+      font-size: 48px;
+      margin-bottom: 15px;
+      display: block;
+    }
+    
+    #uploadBtn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 40px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      width: 100%;
+      margin: 20px 0;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    #uploadBtn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    }
+    
+    #uploadBtn:disabled {
+      background: #e9ecef;
+      color: #6c757d;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    
+    .status {
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      margin: 20px 0;
+      font-size: 14px;
+      color: #495057;
+      border-left: 4px solid #667eea;
+    }
+    
+    .status.error {
+      background: #fff5f5;
+      color: #e53e3e;
+      border-left-color: #e53e3e;
+    }
+    
+    .status.success {
+      background: #f0fff4;
+      color: #38a169;
+      border-left-color: #38a169;
+    }
+    
+    #progress {
+      margin: 20px 0;
+    }
+    
+    .progress-bar-container {
+      background: #e9ecef;
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    
+    #progressBar {
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+    
+    #progressText {
+      font-size: 14px;
+      color: #667eea;
+      font-weight: 600;
+    }
+    
+    .selected-file {
+      background: #f0fff4;
+      border: 1px solid #38a169;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 15px 0;
+      color: #38a169;
+      font-size: 14px;
+    }
+    
+    @media (max-width: 480px) {
+      .container {
+        padding: 30px 20px;
+        margin: 10px;
+      }
+      
+      h1 {
+        font-size: 24px;
+      }
+      
+      .file-input-label {
+        padding: 30px 15px;
+      }
+      
+      .file-icon {
+        font-size: 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📸 Upload Image</h1>
+    
+    <div class="file-input-wrapper" id="fileInputWrapper">
+      <input type="file" id="fileInput" accept="image/*">
+      <label for="fileInput" class="file-input-label">
+        <span class="file-icon">📁</span>
+        <div>Click to select an image</div>
+        <small>JPEG, PNG, GIF, WebP (max 10MB)</small>
+      </label>
+    </div>
+    
+    <div id="selectedFile" class="selected-file" style="display: none;"></div>
+    
+    <button id="uploadBtn" disabled>🚀 Upload Image</button>
+    
+    <div id="status" class="status">Select an image to upload</div>
+    
+    <div id="progress" style="display: none;">
+      <div class="progress-bar-container">
+        <div id="progressBar"></div>
+      </div>
+      <div id="progressText">0%</div>
+    </div>
+  </div>
+  
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    let socket;
+    
+    // 从URL获取session_id
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session_id');
+    
+    // 从URL路径中解析userId和questionId
+    const pathParts = window.location.pathname.split('/');
+    let userId = null;
+    let questionId = null;
+    
+    // 检查路径格式：/mobile/upload/:userId/:questionId
+    if (pathParts.length >= 5 && pathParts[1] === 'mobile' && pathParts[2] === 'upload') {
+      userId = pathParts[3];
+      questionId = pathParts[4];
+      console.log('Parsed from URL - userId:', userId, 'questionId:', questionId);
+    } else {
+      console.warn('URL format not recognized, expected: /mobile/upload/:userId/:questionId');
+    }
+    
+    function initializeSocket() {
+      socket = io();
+      
+      socket.on('connect', () => {
+        console.log('Mobile client connected:', socket.id);
+        
+        // 立即触发扫描事件
+        if (sessionId) {
+          triggerScanEvent();
+        }
+      });
+      
+      socket.on('disconnect', () => {
+        console.log('Mobile client disconnected');
+      });
+      
+      socket.on('upload-progress', (data) => {
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        progressBar.style.width = data.progress + '%';
+        progressText.innerText = data.progress + '%';
+      });
+      
+      socket.on('upload-complete', (data) => {
+        document.getElementById('status').innerText = data.message;
+        document.getElementById('progressBar').style.width = '100%';
+        document.getElementById('progressText').innerText = '100%';
+      });
+    }
+    
+    function triggerScanEvent() {
+      if (!socket || !sessionId) return;
+      
+      // 发送扫描事件到服务器，包含userId和questionId
+      const scanData = {
+        session_id: sessionId,
+        timestamp: new Date().toISOString()
+      };
+      
+      // 如果解析到了userId和questionId，添加到扫描数据中
+      if (userId && questionId) {
+        scanData.userId = userId;
+        scanData.questionId = questionId;
+      }
+      
+      socket.emit('scan-qr', scanData);
+      
+      console.log('Scan event triggered for session:', sessionId, 'with userId:', userId, 'questionId:', questionId);
+      
+      // 更新状态显示
+      let statusText = `Scanned! Session: ${sessionId.substring(0, 8)}...`;
+      if (userId && questionId) {
+        statusText += ` (User: ${userId}, Question: ${questionId})`;
+      }
+      statusText += ' Ready to upload.';
+      document.getElementById('status').innerText = statusText;
+    }
+    
+    function handleFileUpload() {
+      const fileInput = document.getElementById('fileInput');
+      const file = fileInput.files[0];
+      
+      if (!file) {
+        document.getElementById('status').innerText = 'Please select a file first';
+        return;
+      }
+      
+      if (!sessionId) {
+        document.getElementById('status').innerText = 'Error: Missing session_id';
+        return;
+      }
+      
+      // 显示上传进度
+      document.getElementById('progress').style.display = 'block';
+      const statusDiv = document.getElementById('status');
+      statusDiv.className = 'status';
+      statusDiv.innerText = '⏳ Uploading your image...';
+      
+      // 创建FormData对象来上传实际文件
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('session_id', sessionId);
+      
+      // 创建XMLHttpRequest来监控上传进度
+      const xhr = new XMLHttpRequest();
+      
+      // 监听上传进度
+      xhr.upload.addEventListener('progress', function(e) {
+        if (e.lengthComputable) {
+          const percentComplete = Math.round((e.loaded / e.total) * 100);
+          document.getElementById('progressBar').style.width = percentComplete + '%';
+          document.getElementById('progressText').innerText = percentComplete + '%';
+        }
+      });
+      
+      // 监听上传完成
+      xhr.addEventListener('load', function() {
+        if (xhr.status === 200) {
+          try {
+            const response = JSON.parse(xhr.responseText);
+            if (response.status === 'success') {
+              const statusDiv = document.getElementById('status');
+              statusDiv.className = 'status success';
+              statusDiv.innerText = '🎉 Upload completed successfully!';
+              document.getElementById('progressBar').style.width = '100%';
+              document.getElementById('progressText').innerText = '100%';
+              
+              // 通过Socket.IO通知桌面端上传完成
+              if (socket) {
+                socket.emit('file-uploaded', {
+                  session_id: sessionId,
+                  filename: file.name,
+                  filesize: file.size,
+                  timestamp: new Date().toISOString()
+                });
+              }
+            } else {
+              const statusDiv = document.getElementById('status');
+              statusDiv.className = 'status error';
+              statusDiv.innerText = '❌ Upload failed: ' + (response.error || 'Unknown error');
+            }
+          } catch (e) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status error';
+            statusDiv.innerText = '❌ Upload failed: Invalid server response';
+          }
+        } else if (xhr.status === 400) {
+          // 处理文件验证错误
+          try {
+            const errorResponse = JSON.parse(xhr.responseText);
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status error';
+            statusDiv.innerText = '❌ Upload failed: ' + errorResponse.error;
+          } catch (e) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status error';
+            statusDiv.innerText = '❌ Upload failed: Invalid file type or format';
+          }
+        } else {
+          const statusDiv = document.getElementById('status');
+          statusDiv.className = 'status error';
+          statusDiv.innerText = '❌ Upload failed: Server error (' + xhr.status + ')';
+        }
+      });
+      
+      // 监听上传错误
+      xhr.addEventListener('error', function() {
+        document.getElementById('status').innerText = 'Upload failed: Network error';
+      });
+      
+      // 发送文件
+      xhr.open('POST', '/api/upload');
+      xhr.send(formData);
+    }
+    
+    if (!sessionId) {
+      document.getElementById('status').innerText = 'Error: Missing session_id';
+    } else {
+      document.getElementById('status').innerText = `Session: ${sessionId.substring(0, 8)}...`;
+      // 初始化Socket.IO连接
+      initializeSocket();
+    }
+    
+    // 文件选择事件监听
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      const uploadBtn = document.getElementById('uploadBtn');
+      const statusDiv = document.getElementById('status');
+      const selectedFileDiv = document.getElementById('selectedFile');
+      const fileInputWrapper = document.getElementById('fileInputWrapper');
+      
+      // 重置状态样式
+      statusDiv.className = 'status';
+      
+      if (file) {
+        // 客户端文件类型预检查
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+          statusDiv.className = 'status error';
+          statusDiv.innerText = '❌ Only image files (JPEG, PNG, GIF, WebP) are allowed';
+          uploadBtn.disabled = true;
+          selectedFileDiv.style.display = 'none';
+          fileInputWrapper.classList.remove('has-file');
+          e.target.value = ''; // 清空文件选择
+          return;
+        }
+        
+        // 检查文件大小
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        if (file.size > maxSize) {
+          statusDiv.className = 'status error';
+          statusDiv.innerText = '❌ File size must be less than 10MB';
+          uploadBtn.disabled = true;
+          selectedFileDiv.style.display = 'none';
+          fileInputWrapper.classList.remove('has-file');
+          e.target.value = ''; // 清空文件选择
+          return;
+        }
+        
+        // 文件选择成功
+        uploadBtn.disabled = false;
+        fileInputWrapper.classList.add('has-file');
+        statusDiv.className = 'status success';
+        statusDiv.innerText = '✅ Image selected successfully!';
+        
+        // 显示选中的文件信息
+        selectedFileDiv.innerHTML = `
+          <strong>📄 ${file.name}</strong><br>
+          <small>Size: ${(file.size / 1024 / 1024).toFixed(2)} MB</small>
+        `;
+        selectedFileDiv.style.display = 'block';
+      } else {
+        uploadBtn.disabled = true;
+        fileInputWrapper.classList.remove('has-file');
+        selectedFileDiv.style.display = 'none';
+        statusDiv.innerText = 'Select an image to upload';
+      }
+    });
+    
+    // 上传按钮事件监听
+    document.getElementById('uploadBtn').addEventListener('click', handleFileUpload);
+  </script>
+</body>
+</html>
